@@ -1,0 +1,12 @@
+unstructured[pdf]
+langchain-community
+langchain
+langchain-text-splitters
+langchain-huggingface
+sentence_transformers
+faiss-cpu
+langchain-groq
+python-dotenv
+chromadb
+fastapi
+streamlit
