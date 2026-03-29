@@ -5,7 +5,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from langchain_groq import ChatGroq
-from langchain_community.vectorstores import FAISS
+
 from core.embeddings import load_embeddings,load_vector_store
 
 from core.retriever import retrieve_chunks
@@ -107,7 +107,7 @@ def ask_question(request: AskRequest):
         top_k=request.top_k,
         source_filename=file_base
     )
-    print("retrieval_results",retrieval_results)
+    # print("retrieval_results",retrieval_results)
 
     guardrails = GuardrailDecision(verifier_llm=ChatGroq(model="openai/gpt-oss-120b", temperature=0, api_key=os.getenv("GROQ_REASON_API_KEY")), base_threshold=0.1)
 
@@ -135,7 +135,6 @@ def ask_question(request: AskRequest):
     import re
     answer_text = re.sub(r'<think>.*?</think>', '', answer_text, flags=re.DOTALL).strip()
     
-    print("RAW LLM OUTPUT:", answer_text)
 
     if answer_text.lower() == "not found in document":    
         return {

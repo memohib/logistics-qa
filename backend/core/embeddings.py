@@ -1,9 +1,6 @@
-from langchain_community.docstore.in_memory import InMemoryDocstore
 from typing import List
-import faiss
-from langchain_community.vectorstores import FAISS,SupabaseVectorStore
-from langchain_huggingface.embeddings import HuggingFaceEmbeddings,HuggingFaceEndpointEmbeddings
-from langchain_community.vectorstores.utils import DistanceStrategy
+from langchain_community.vectorstores import SupabaseVectorStore
+from langchain_huggingface.embeddings import HuggingFaceEndpointEmbeddings
 from uuid import uuid4
 from supabase import create_client
 import os
@@ -14,26 +11,6 @@ load_dotenv()
 def load_embeddings():
     embeddings = HuggingFaceEndpointEmbeddings(model="sentence-transformers/all-mpnet-base-v2",task="feature-extraction",huggingfacehub_api_token=os.getenv("HUGGINGFACEHUB_API_TOKEN"))
     return embeddings
-
-
-def create_embeddings(DB_path: str, documents: List):
-
-    embeddings = load_embeddings()
-
-    vector_store = FAISS.from_documents(documents=documents, embedding=embeddings, ids=[str(uuid4()) for _ in range(len(documents))], distance_strategy=DistanceStrategy.MAX_INNER_PRODUCT)
-
-    os.makedirs(DB_path, exist_ok=True)
-    vector_store.save_local(DB_path)
-
-    file_path = os.path.join(DB_path, "index.faiss")
-    if os.path.exists(file_path):
-        try:
-            loaded_index = faiss.read_index(file_path)
-            print("Index loaded successfully!")
-        except Exception as e:
-            print(f"Failed to load the index: {e}")
-    else:
-        print(f"Index file not found at {file_path}")
 
 def get_supabase_client():
     return create_client(supabase_url=os.getenv("PROJECT_URL"), supabase_key=os.getenv("PUBLISHED_KEY"))
