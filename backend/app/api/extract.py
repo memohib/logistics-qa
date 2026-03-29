@@ -2,11 +2,10 @@
 
 from fastapi import APIRouter, HTTPException
 from langchain_groq import ChatGroq
-from core.embeddings import load_embeddings,load_vector_store
+from core.embeddings import load_embeddings, get_supabase_client
 from schemas.shipment_schema import ShipmentSchema
 from core.deterministic_parser import clean_currency, clean_weight
 import json
-from langchain_community.vectorstores import FAISS
 from pydantic import BaseModel
 import os
 
@@ -19,24 +18,25 @@ router = APIRouter()
 @router.post("/extract")
 def extract_structured_data(request: ExtractRequest):
     file_base = os.path.splitext(request.filename)[0]
-    # VECTOR_DB_PATH = f"./data/vector_db/{file_base}/faiss_index"
 
     embeddings = load_embeddings()
 
     try:
-        # vector_store = FAISS.load_local(
-        #     VECTOR_DB_PATH,
-        #     embeddings,
-        #     allow_dangerous_deserialization=True
-        # )
-        vector_store = load_vector_store(source_filename=file_base)
-    except:
-        raise HTTPException(status_code=400, detail="Vector store not found")
+        # Embed the extraction query and call Supabase RPC directly
+        query_vector = embeddings.embed_query("shipment details")
+        client = get_supabase_client()
+        response = client.rpc(
+            "match_documents",
+            {
+                "query_embedding": query_vector,
+                "filter": {"source_document": file_base},
+                "match_count": 20,
+            }
+        ).execute()
 
-    # Retrieve all chunks (large k to cover doc)
-    results = vector_store.similarity_search("shipment details", k=20, filter={"source_document": file_base})
-
-    full_context = "\n\n".join([doc.page_content for doc in results])
+        full_context = "\n\n".join([row["content"] for row in response.data])
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Failed to retrieve chunks: {str(e)}")
 
     llm = ChatGroq(model="openai/gpt-oss-120b", temperature=0.1, api_key=os.getenv("GROQ_REASON_API_KEY"))
 
